@@ -36,6 +36,7 @@ export type Segment = { move?: Vec3, turn?: number, axis?: Vec3, at?: Vec3 }
 export type Step = {
   parts: string[] // parts that move together in this step (e.g. a board already glued to its holder)
   path?: Segment[] // required for every step but the first. Must end completely outside of what is already assembled
+  on?: string[] // prepared separately, e.g. a light glued into a lid before the lid goes on: only these parts are there yet. A later step moves all of them together
   tools?: M[] // solids that need free space while the part is seated: screwdriver, fingers, soldering iron
   play?: number // sideways wobble the path has to survive, default 0.1. Set 0 only for an intended press fit
 }
@@ -279,30 +280,40 @@ export function check(model: Model): { errors: string[], warnings: Warning[] } {
         throw new Error(`${what}: ${p} is already assembled`)
       }
     }
-    if (i > 0) {
+    const there = step.on ?? placed
+    for (const p of step.on ?? []) {
+      get(p)
+      const joins = model.assembly.findIndex((s) => !s.on && s.parts.includes(p))
+      if (joins < i || step.parts.some((x) => !model.assembly[joins].parts.includes(x))) {
+        errors.push(`${what}: has to come with ${p} in one later step`)
+      }
+    }
+    if (i > 0 || step.on) {
       if (!step.path?.length) {
         throw new Error(`${what}: needs a path`)
       }
-      const ends = walk(what, step.parts, step.path, placed, step.play ?? 0.1)
+      const ends = walk(what, step.parts, step.path, there, step.play ?? 0.1)
       for (const [j, end] of ends.entries()) {
-        const inside = placed.filter((o) => !apart(end, get(o).solid))
+        const inside = there.filter((o) => !apart(end, get(o).solid))
         if (inside.length) {
           errors.push(`${what}: the path of ${step.parts[j]} ends while still inside ${inside.join(', ')} - make it longer, so the whole way out is checked`)
         }
       }
     }
-    if (!step.tools?.length && step.parts.some((p) => /screw|bolt|nut/i.test(p))) {
+    if (!step.tools?.length && step.parts.some((p) => /screw|bolt|nut/i.test(p) && !model.assembly.slice(0, i).some((s) => s.parts.includes(p)))) {
       warn(`tool:${step.parts[0]}`, 0, `${what}: no tool modelled, so nobody checked that a screwdriver gets there`)
     }
     for (const tool of step.tools ?? []) {
-      for (const o of placed) {
+      for (const o of there) {
         const { vol, at } = overlap(tool, get(o).solid)
         if (vol > EPS) {
           errors.push(`${what}: no room for the tool, ${o} is in the way (${vol.toFixed(2)} mm3 at ${at})`)
         }
       }
     }
-    placed.push(...step.parts)
+    if (!step.on) {
+      placed.push(...step.parts)
+    }
   }
   const missing = model.parts.filter((p) => !placed.includes(p.name))
   if (missing.length) {
@@ -472,7 +483,7 @@ export function run(model: Model, mode: 'build' | 'export' | 'check') {
     const data = {
       title: model.title,
       parts,
-      assembly: model.assembly.map(({ parts, path }) => ({ parts, path: path ?? [] })),
+      assembly: model.assembly.map(({ parts, path, on }) => ({ parts, path: path ?? [], on })),
       leds: model.leds ?? [],
       section: model.section ?? {},
       mono: model.mono ?? { label: 'Black', color: 0x17181a },

@@ -86,3 +86,17 @@ test('a reviewed warning comes back when it gets worse', () => {
   m.reviewed![0].upTo = 100
   assert.match(check(m).warnings.map((w) => w.id).join(), /overhang:b/)
 })
+test('parts prepared on the bench only meet each other, then travel together', () => {
+  const wall = box(2, 30, 60, 20, 0, 2) // in the way of b's path, but not there yet on the bench
+  const lid = box(10, 10, 4, 0, 0, 10)
+  const m = (together: string[]): Model => ({
+    title: 't',
+    parts: [part('a', box(50, 50, 2)), part('wall', wall), part('lid', lid), part('b', box(4, 4, 4, 7, 0, 10))],
+    assembly: [{ parts: ['a', 'wall'] }, { parts: ['b'], on: ['lid'], path: [{ move: [40, 0, 0] }] }, { parts: together, path: up(80) }],
+  })
+  passes(m(['lid', 'b']))
+  fails(m(['lid']), /has to come with lid/)
+  const direct = m(['lid', 'b'])
+  direct.assembly = [{ parts: ['a', 'wall'] }, { parts: ['lid'], path: up(80) }, { parts: ['b'], path: [{ move: [40, 0, 0] }] }]
+  fails(direct, /b hits wall/)
+})

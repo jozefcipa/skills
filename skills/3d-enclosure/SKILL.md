@@ -81,6 +81,7 @@ Every dimension lives in `P` with a comment saying what it measures, everything 
 **Describe the assembly as you'd do it by hand**, in `assembly`:
 
 - one step per part, in the real order. Parts joined beforehand share a step, also a lid that already has its electronics in it
+- parts prepared separately get their own steps with `on`: `{ parts: ['light'], on: ['lid'], path }` checks only against the lid, and a later step moves `['lid', 'light']` together. So it's also checked that the light gets into the lid
 - `path` goes from the seated position outwards and ends completely outside. It's the real movement: straight, `turn` + `move` for threads, several segments for "in through the top, then sideways into the pocket", `axis` + `at` for tilting and hinges
 - `tools`: the space the screwdriver, fingers or pliers take while working on that step. Every screw needs one
 - wires soldered before this step move along or are already in the way, so model them like that

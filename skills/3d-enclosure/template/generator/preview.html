@@ -177,6 +177,7 @@ rim.position.set(-150, -160, 60)
 scene.add(rim)
 const grid = new THREE.GridHelper(Math.ceil(R / 10) * 40, Math.ceil(R / 10) * 4, 0xa9b1bc, 0xc3c9d1)
 grid.rotation.x = Math.PI / 2
+grid.position.z = Math.min(0, bounds.min.z) // under everything, also when the model reaches below zero
 grid.material.transparent = true
 scene.add(grid)
 $('gridOn').addEventListener('change', (e) => { grid.visible = e.target.checked })
@@ -334,14 +335,17 @@ function place() {
   const explode = +$('explode').value
   $('explodeOut').textContent = `${explode} mm`
   const now = Math.floor(step)
-  $('stepOut').textContent = step >= STEPS.length ? 'finished' : `${now + 1}/${STEPS.length} ${STEPS[now].parts.map((n) => PARTS.find((p) => p.name === n).label).join(' + ')}`
-  for (const [i, { parts, path }] of STEPS.entries()) {
-    const pose = i === now ? pathPose(path, 1 - (step - now)) : new THREE.Matrix4()
-    for (const m of parts.map((n) => meshes[n]).filter(Boolean)) {
-      m.visible = m.userData.checked && i <= step
-      pose.decompose(m.position, m.quaternion, m.scale)
-      m.position.addScaledVector(m.userData.explode, explode)
-    }
+  const names = STEPS[now]?.parts.map((n) => PARTS.find((p) => p.name === n).label) ?? []
+  $('stepOut').textContent = step >= STEPS.length ? 'finished' : `${now + 1}/${STEPS.length} ${names.length > 2 ? `${names[0]} + ${names.length - 1} more` : names.join(' + ')}`
+  const cur = STEPS[now]
+  for (const [name, m] of Object.entries(meshes)) {
+    const moving = cur?.parts.includes(name)
+    // a step with `on` happens on the bench: only the parts it's about are shown
+    const there = cur?.on ? moving || cur.on.includes(name) : STEPS.findIndex((s) => !s.on && s.parts.includes(name)) <= now
+    const pose = moving ? pathPose(cur.path, 1 - (step - now)) : new THREE.Matrix4()
+    m.visible = m.userData.checked && there
+    pose.decompose(m.position, m.quaternion, m.scale)
+    m.position.addScaledVector(m.userData.explode, explode)
   }
 }
 $('step').addEventListener('input', place)
