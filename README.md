@@ -4,9 +4,7 @@ My personally crafted skills for AI coding agents. They work with Claude Code, C
 
 ## Skills
 
-| Skill | Description |
-| ----- | ----------- |
-| [`3d-enclosure`](skills/3d-enclosure) | Design 3D-printable enclosures for electronics with manifold-3d: interactive preview, simulated assembly with collision checks, print-ready STLs |
+- [`3d-enclosure`](skills/3d-enclosure) - Design 3D-printable enclosures for electronics with manifold-3d: interactive preview, simulated assembly with collision checks, print-ready STLs
 
 ## Usage
 
@@ -42,7 +40,7 @@ npx skills init <name>
 
 1. Fill in `name` and `description` in the frontmatter. The description tells the agent when to use the skill.
 2. Try it locally from another project: `npx skills add /path/to/this/repo --skill <name>`
-3. Add it to the table above.
+3. Add it to the list above.
 
 ## License
 
