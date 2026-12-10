@@ -1,0 +1,20 @@
+{
+  "name": "enclosure",
+  "private": true,
+  "type": "module",
+  "artifact": "",
+  "scripts": {
+    "build": "node enclosure.ts build",
+    "export": "node enclosure.ts export",
+    "check": "node enclosure.ts check",
+    "shots": "node shots.ts",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "manifold-3d": "^3.5.0",
+    "pino": "^10.0.0"
+  },
+  "devDependencies": {
+    "pino-pretty": "^13.0.0"
+  }
+}

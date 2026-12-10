@@ -1,0 +1,413 @@
+<title>Enclosure Preview</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: full-bleed 3D stage, control panel docked right (stacks below on phones). Single dark look by choice. */
+  :root {
+    --bg: #0d0f12;
+    --panel: #15181d;
+    --line: #262b33;
+    --fg: #e6e8eb;
+    --muted: #8b929c;
+    --glow: #ff4fd8;
+    --display: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--display); }
+  .app { display: grid; grid-template-columns: 1fr 300px; height: 100%; }
+  #stage { position: relative; min-height: 360px; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #status { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 16px; font: 12px var(--mono); color: var(--muted); }
+  aside {
+    background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto;
+    padding-block: 20px; padding-left: 20px; padding-right: max(20px, env(safe-area-inset-right, 0px));
+    display: flex; flex-direction: column; gap: 22px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  #health { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  #health summary { cursor: pointer; }
+  #health.ok summary { color: #5fd08a; list-style: none; cursor: default; }
+  #health.warn summary { color: #f0b040; }
+  #health.bad summary { color: #ff6b6b; }
+  #health ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+  h2 { margin: 0 0 10px; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .parts { display: flex; flex-direction: column; gap: 8px; }
+  label.part { display: grid; grid-template-columns: 16px 12px 1fr; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); }
+  .row { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+  .row span { display: flex; justify-content: space-between; }
+  .row output { font: 12px var(--mono); color: var(--muted); }
+  input[type=range] { width: 100%; accent-color: var(--glow); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }
+  .seg label { position: relative; padding: 6px 0; border-radius: 5px; text-align: center; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .seg label:has(:checked) { background: var(--line); color: var(--fg); }
+  .seg label:has(:focus-visible) { outline: 2px solid var(--glow); outline-offset: 2px; }
+  .inline:not([hidden]) { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  :focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 60vh auto; height: auto; }
+    aside { border-left: 0; border-top: 1px solid var(--line); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  }
+</style>
+
+<div class="app">
+  <div id="stage"><div id="status">Loading parts...</div></div>
+  <aside>
+    <div>
+      <h1 id="title"></h1>
+      <details id="health"><summary></summary><ul></ul></details>
+    </div>
+
+    <section>
+      <h2>Printables</h2>
+      <div class="parts" id="printables"></div>
+    </section>
+
+    <section>
+      <h2>Mockups</h2>
+      <div class="parts" id="mockups"></div>
+    </section>
+
+    <fieldset class="seg" aria-label="Colour of the printed parts">
+      <label><input type="radio" name="look" value="color" checked>Colorful</label>
+      <label><input type="radio" name="look" value="mono"><span id="monoLabel"></span></label>
+    </fieldset>
+
+    <section class="row">
+      <span>Assembly <output id="stepOut">finished</output></span>
+      <input id="step" type="range" min="0" value="0" step="0.01" aria-label="Assembly">
+    </section>
+
+    <section class="row">
+      <span>Explode <output id="explodeOut">0 mm</output></span>
+      <input id="explode" type="range" min="0" max="30" step="1" value="0">
+    </section>
+
+    <section class="row">
+      <span>Section cut <output id="cutOut">0 mm</output></span>
+      <input id="cut" type="range" min="-40" max="40" step="1" value="0">
+    </section>
+
+    <section class="inline" id="ledRow" hidden>
+      <label class="inline" for="ledOn"><input id="ledOn" type="checkbox"> LEDs on</label>
+    </section>
+
+    <section class="inline">
+      <label class="inline" for="gridOn"><input id="gridOn" type="checkbox" checked> Grid</label>
+    </section>
+
+  </aside>
+</div>
+
+<script src="preview-data.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { STLLoader } from 'three/addons/loaders/STLLoader.js'
+
+// everything project specific comes from enclosure.ts through preview-data.js, this file is never edited per project
+const { title, parts: PARTS, assembly: STEPS, problems: PROBLEMS, failed: FAILED, leds: LEDS, section: SECTION, mono: MONO } = window.MODEL
+const $ = (id) => document.getElementById(id)
+$('title').textContent = document.title = title
+$('monoLabel').textContent = MONO.label
+$('ledRow').hidden = LEDS.length === 0
+// result of the checks in the last build, so nobody prints a design that has conflicts
+$('health').className = FAILED ? 'bad' : PROBLEMS.length ? 'warn' : 'ok'
+$('health').querySelector('summary').textContent = FAILED ? 'Not buildable yet' : PROBLEMS.length ? `${PROBLEMS.length} warning${PROBLEMS.length > 1 ? 's' : ''} to review` : '✓ All checks passed'
+for (const text of PROBLEMS) {
+  const li = document.createElement('li')
+  li.textContent = text
+  $('health').querySelector('ul').append(li)
+}
+
+const stage = document.getElementById('stage')
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.localClippingEnabled = true
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+stage.prepend(renderer.domElement)
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color(0xdfe3e8)
+// parts first, the camera and the sliders are sized from them
+const loader = new STLLoader()
+const bounds = new THREE.Box3()
+for (const p of PARTS) {
+  p.geo = loader.parse(Uint8Array.from(atob(p.stl), (c) => c.charCodeAt(0)).buffer)
+  p.geo.computeVertexNormals()
+  p.geo.computeBoundingBox()
+  bounds.union(p.geo.boundingBox)
+}
+const center = bounds.getCenter(new THREE.Vector3())
+const R = Math.ceil(bounds.getSize(new THREE.Vector3()).length() / 2) + 1
+
+// the section plane contains z and the direction SECTION.angle, the camera looks at the cut face
+const angle = THREE.MathUtils.degToRad(SECTION.angle ?? 0)
+const along = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0)
+const kept = new THREE.Vector3(Math.sin(angle), -Math.cos(angle), 0)
+const cutAt = SECTION.at ? new THREE.Vector3(...SECTION.at) : center
+const clip = new THREE.Plane().setFromNormalAndCoplanarPoint(kept, cutAt)
+const cut0 = clip.constant
+const cutMax = R + Math.ceil(cutAt.distanceTo(center))
+
+const camera = new THREE.PerspectiveCamera(35, 1, R / 10, R * 60)
+camera.up.set(0, 0, 1)
+camera.position.copy(center).addScaledVector(along, R * 1.5).addScaledVector(kept, -R * 3.4).add(new THREE.Vector3(0, 0, R * 1.6))
+const controls = new OrbitControls(camera, renderer.domElement)
+controls.target.copy(center)
+controls.enableDamping = true
+
+const sky = new THREE.HemisphereLight(0xdfe8ff, 0x202020, 1.1)
+scene.add(sky)
+const key = new THREE.DirectionalLight(0xffffff, 2.2)
+key.position.set(120, 80, 220)
+scene.add(key)
+const rim = new THREE.DirectionalLight(0x9fc7ff, 0.8)
+rim.position.set(-150, -160, 60)
+scene.add(rim)
+const grid = new THREE.GridHelper(Math.ceil(R / 10) * 40, Math.ceil(R / 10) * 4, 0xa9b1bc, 0xc3c9d1)
+grid.rotation.x = Math.PI / 2
+grid.material.transparent = true
+scene.add(grid)
+$('gridOn').addEventListener('change', (e) => { grid.visible = e.target.checked })
+
+// back faces that fill the cut, pulled forward so they win over the face of a part they touch
+const CAP = { side: THREE.BackSide, clippingPlanes: [clip], polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -100 }
+const meshes = {}
+
+for (const p of PARTS) {
+  const row = document.createElement('label')
+  row.className = 'part'
+  row.innerHTML = '<input type="checkbox" checked><span class="sw"></span>'
+  row.append(p.label)
+  $(p.kind === 'mockup' ? 'mockups' : 'printables').append(row)
+
+  const mat = new THREE.MeshStandardMaterial({ roughness: p.translucent ? 0.35 : 0.65, metalness: 0.05, clippingPlanes: [clip], transparent: !!p.translucent, opacity: p.translucent ? 0.6 : 1 })
+  const m = new THREE.Mesh(p.geo, mat)
+  // the parts are closed solids that never overlap, so painting their back faces flat makes the cut look solid
+  const cap = new THREE.MeshBasicMaterial(CAP)
+  m.add(new THREE.Mesh(p.geo, cap))
+  Object.assign(m.userData, { swatch: row.querySelector('.sw'), color: p.color, keepColor: p.kind === 'mockup' || p.translucent, translucent: p.translucent, checked: true, cap, explode: new THREE.Vector3(...p.explode) })
+  scene.add(m)
+  meshes[p.name] = m
+  row.querySelector('input').addEventListener('change', (e) => {
+    m.userData.checked = e.target.checked
+    place()
+  })
+}
+
+// LEDs are children of the part they sit on, so they move and hide with it. Each has its own colour, a light and a glow sprite
+const leds = []
+function addLeds() {
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = 128
+  const ctx = cv.getContext('2d')
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  g.addColorStop(0, 'rgba(255,255,255,0.4)')
+  g.addColorStop(0.2, 'rgba(255,255,255,0.3)')
+  g.addColorStop(0.5, 'rgba(255,255,255,0.08)')
+  g.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 128, 128)
+  const glowMap = new THREE.CanvasTexture(cv)
+  for (const [i, l] of LEDS.entries()) {
+    const color = l.color ? new THREE.Color(l.color) : new THREE.Color().setHSL(i / LEDS.length, 1, 0.5, THREE.SRGBColorSpace)
+    const size = l.size ?? [5, 5, 1.6]
+    const at = new THREE.Vector3(...l.at)
+    const dir = new THREE.Vector3(...(l.dir ?? [0, 0, 1])).normalize()
+    const box = new THREE.BoxGeometry(...size)
+    const offMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e4, roughness: 0.4, clippingPlanes: [clip] })
+    const litMat = new THREE.MeshBasicMaterial({ color, clippingPlanes: [clip], toneMapped: false, transparent: true })
+    const chip = new THREE.Mesh(box, offMat)
+    const cap = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ ...CAP, toneMapped: false }))
+    cap.material.transparent = true
+    chip.renderOrder = cap.renderOrder = 1 // after the glows, so neighbours don't tint the chip
+    chip.add(cap)
+    chip.position.copy(at).addScaledVector(dir, size[2] / 2)
+    chip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir)
+    chip.rotateZ(THREE.MathUtils.degToRad(l.turn ?? 0))
+    const light = new THREE.PointLight(color, 0, 60, 2)
+    light.position.copy(at).addScaledVector(dir, size[2] + 2.5)
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false }))
+    glow.position.copy(at).addScaledVector(dir, size[2])
+    glow.scale.setScalar(Math.max(size[0], size[1]) * 4.8)
+    meshes[l.part].add(chip, light, glow)
+    leds.push({ at, dir, color, chip, offMat, litMat, cap, light, glow })
+  }
+  setLed()
+}
+// translucent parts spread the light: every vertex gets the colours of the LEDs around it, the closest ones the most
+function addDiffusers() {
+  for (const m of Object.values(meshes).filter((x) => x.userData.translucent && leds.length)) {
+    const pos = m.geometry.attributes.position
+    const colors = new Float32Array(pos.count * 3)
+    const p = new THREE.Vector3()
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i)
+      const sum = new THREE.Color(0)
+      let total = 0
+      let near = Infinity
+      for (const { at, color } of leds) {
+        const d = p.distanceTo(at)
+        const w = 1 / (d + 1) ** 3
+        sum.add(color.clone().multiplyScalar(w))
+        total += w
+        near = Math.min(near, d)
+      }
+      sum.multiplyScalar((1 / total) * Math.max(0.25, 1 - near / (R * 1.2))).toArray(colors, i * 3)
+    }
+    m.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    m.userData.off = m.material
+    m.userData.lit = new THREE.MeshBasicMaterial({ vertexColors: true, clippingPlanes: [clip], toneMapped: false, transparent: true, opacity: 0.9 })
+  }
+}
+function setLed() {
+  const on = $('ledOn').checked
+  for (const { at, color, chip, offMat, litMat, cap, light, glow } of leds) {
+    const lit = on && clip.distanceToPoint(at) > -0.01 // an LED that is cut away gives no light
+    chip.material = on ? litMat : offMat
+    cap.material.color.set(on ? color : 0xc9c9c4)
+    light.intensity = lit ? 300 : 0
+  }
+  for (const m of Object.values(meshes).filter((x) => x.userData.lit)) {
+    m.material = on ? m.userData.lit : m.userData.off
+  }
+  // dim the room so the LEDs stand out
+  scene.background.set(on ? 0x1a1d23 : 0xdfe3e8)
+  grid.material.opacity = on ? 0.12 : 1
+  sky.intensity = on ? 0.7 : 1.1
+  key.intensity = on ? 0.9 : 2.2
+}
+function setLook() {
+  const mono = document.querySelector('[name=look]:checked').value === 'mono'
+  for (const { material: current, userData: u } of Object.values(meshes)) {
+    const material = u.off ?? current
+    const color = new THREE.Color(mono && !u.keepColor ? MONO.color : u.color)
+    u.swatch.style.backgroundColor = '#' + color.getHexString()
+    // pure black would hide every edge, so dark colours are lifted a bit
+    const { h, s, l } = color.getHSL({}, THREE.SRGBColorSpace)
+    material.color.setHSL(h, s, Math.max(l, 0.17), THREE.SRGBColorSpace)
+    u.cap.color.setHSL(h, s, l < 0.3 ? Math.max(l, 0.17) + 0.14 : l * 0.85, THREE.SRGBColorSpace)
+  }
+}
+
+addLeds()
+addDiffusers()
+setLook()
+$('status').textContent = 'Drag to orbit, scroll to zoom'
+
+$('explode').max = R
+$('cut').min = -cutMax
+$('cut').max = cutMax
+// Plays the same movements the checks simulate. STEPS paths go from the seated position outwards, so a part arrives
+// by walking its path backwards. 2.4 = three parts placed, the next one 40 % of the way in
+function pathPose(path, out) {
+  const pose = new THREE.Matrix4()
+  // longer segments take longer, turns count 1 mm per 10 deg
+  const size = path.map((s) => Math.max(Math.hypot(...(s.move ?? [0, 0, 0])), Math.abs(s.turn ?? 0) / 10))
+  let left = out * size.reduce((a, b) => a + b, 0)
+  for (const [i, s] of path.entries()) {
+    const f = Math.min(1, left / size[i])
+    left = Math.max(0, left - size[i])
+    const move = new THREE.Vector3(...(s.move ?? [0, 0, 0]))
+    const axis = new THREE.Vector3(...(s.axis ?? (move.length() ? s.move : [0, 0, 1]))).normalize()
+    const at = new THREE.Vector3(...(s.at ?? [0, 0, 0]))
+    pose.premultiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z))
+    pose.premultiply(new THREE.Matrix4().makeRotationAxis(axis, THREE.MathUtils.degToRad((s.turn ?? 0) * f)))
+    pose.premultiply(new THREE.Matrix4().makeTranslation(...at.addScaledVector(move, f)))
+  }
+  return pose
+}
+$('step').max = $('step').value = STEPS.length
+function place() {
+  const step = +$('step').value
+  const explode = +$('explode').value
+  $('explodeOut').textContent = `${explode} mm`
+  const now = Math.floor(step)
+  $('stepOut').textContent = step >= STEPS.length ? 'finished' : `${now + 1}/${STEPS.length} ${STEPS[now].parts.map((n) => PARTS.find((p) => p.name === n).label).join(' + ')}`
+  for (const [i, { parts, path }] of STEPS.entries()) {
+    const pose = i === now ? pathPose(path, 1 - (step - now)) : new THREE.Matrix4()
+    for (const m of parts.map((n) => meshes[n]).filter(Boolean)) {
+      m.visible = m.userData.checked && i <= step
+      pose.decompose(m.position, m.quaternion, m.scale)
+      m.position.addScaledVector(m.userData.explode, explode)
+    }
+  }
+}
+$('step').addEventListener('input', place)
+$('explode').addEventListener('input', place)
+$('cut').addEventListener('input', (e) => {
+  const v = +e.target.value
+  clip.constant = cut0 + v
+  $('cutOut').textContent = v >= cutMax ? 'off' : `${v} mm`
+  setLed()
+})
+$('ledOn').addEventListener('change', setLed)
+for (const r of document.querySelectorAll('[name=look]')) {
+  r.addEventListener('change', setLook)
+}
+
+// #leds&mono&cut=off&explode=20&step=2.5 opens the preview in that state, used by shots.ts
+const want = new URLSearchParams(location.hash.slice(1))
+for (const [id, value] of [['cut', want.get('cut') === 'off' ? cutMax : want.get('cut')], ['explode', want.get('explode')], ['step', want.get('step')]]) {
+  if (value !== null) {
+    $(id).value = value
+    $(id).dispatchEvent(new Event('input'))
+  }
+}
+if (want.has('leds')) {
+  $('ledOn').click()
+}
+if (want.has('mono')) {
+  document.querySelector('[value=mono]').click()
+}
+
+// the glow ignores depth so its own housing doesn't clip it. So it has to be hidden when the LED itself is out of sight:
+// turned away or behind a wall. Raycasting is slow on big meshes, so only once the view stands still
+const ray = new THREE.Raycaster()
+function updateGlow() {
+  scene.updateMatrixWorld()
+  const solids = Object.values(meshes).filter((m) => m.visible)
+  for (const { dir, light, glow } of leds) {
+    const p = glow.getWorldPosition(new THREE.Vector3()).addScaledVector(dir, 0.05)
+    const toCam = camera.position.clone().sub(p).normalize()
+    ray.set(p, toCam)
+    glow.visible = light.intensity > 0 && toCam.dot(dir) > 0
+      && !ray.intersectObjects(solids, false).some((hit) => clip.distanceToPoint(hit.point) > 0)
+  }
+}
+let glowTimer
+const glowLater = () => {
+  clearTimeout(glowTimer)
+  glowTimer = setTimeout(updateGlow, 120)
+}
+if (leds.length) {
+  controls.addEventListener('change', glowLater)
+  document.querySelector('aside').addEventListener('input', glowLater)
+  document.querySelector('aside').addEventListener('click', glowLater)
+  glowLater()
+}
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = stage
+  renderer.setSize(w, h, false)
+  camera.aspect = w / h
+  camera.updateProjectionMatrix()
+}
+new ResizeObserver(resize).observe(stage)
+resize()
+renderer.setAnimationLoop(() => {
+  controls.update()
+  renderer.render(scene, camera)
+})
+</script>

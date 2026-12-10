@@ -6,7 +6,7 @@ My personally crafted skills for AI coding agents. They work with Claude Code, C
 
 | Skill | Description |
 | ----- | ----------- |
-| _None yet_ | |
+| [`3d-enclosure`](skills/3d-enclosure) | Design 3D-printable enclosures for electronics with manifold-3d: interactive preview, simulated assembly with collision checks, print-ready STLs |
 
 ## Usage
 

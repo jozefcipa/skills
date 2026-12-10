@@ -1,0 +1,38 @@
+# list the recipes
+default:
+    @just --list --unsorted
+
+# while designing: rebuild stl/ and the preview, run every check
+build: _deps
+    cd generator && npm run -s build
+
+# build and open the 3D preview in the browser
+preview: _deps
+    -cd generator && npm run -s build
+    {{ if os() == "macos" { "open" } else { "xdg-open" } }} generator/preview.html
+
+# open the shared online preview (its link is saved in generator/package.json)
+artifact:
+    #!/usr/bin/env sh
+    url=$(node -p "require('./generator/package.json').artifact")
+    test -n "$url" || { echo "no online preview published yet"; exit 1; }
+    {{ if os() == "macos" { "open" } else { "xdg-open" } }} "$url"
+
+# final print-ready STLs into print/, written only if every check passes
+export: _deps
+    cd generator && npm run -s export
+
+# is it ready to print? Checks the design and that print/ matches it, changes nothing
+check: _deps
+    cd generator && npm run -s check
+
+# screenshots of the preview into generator/shots/
+shots: _deps
+    cd generator && npm run -s shots
+
+# prove that the checks themselves catch broken designs
+test: _deps
+    cd generator && npm run -s test
+
+_deps:
+    @test -d generator/node_modules || npm --prefix generator install
