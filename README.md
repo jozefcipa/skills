@@ -5,10 +5,11 @@ My personally crafted skills for AI coding agents. They work with Claude Code, C
 ## Skills
 
 - [`3d-enclosure`](skills/3d-enclosure) - Design 3D-printable enclosures for electronics with manifold-3d: interactive preview, simulated assembly with collision checks, print-ready STLs
+- [`product-studio`](skills/product-studio) - Turn a photo of your product into studio shots and animations: cutout, relighting, backdrop, glowing LEDs, real 3D movement (macOS only)
 
 ## Usage
 
-Requires Node.js 22.20 or later, nothing else to install.
+Requires Node.js 22.20 or later. Some skills need more, see their readme.
 
 ```bash
 # Pick skills and agents interactively
