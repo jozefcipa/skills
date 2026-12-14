@@ -150,7 +150,7 @@ Think these through and say what you found:
 `preview.html` already has everything, keep all of it:
 
 - **Assembly** slider that plays the simulated steps, **Explode** (`explode` per part, along its assembly direction) and **Section cut** with solid cut faces. Aim `section` through the most interesting spot, such as the middle of a switch or a screw
-- parts in two groups, **Printables** and **Mockups**, each with a checkbox
+- parts in two groups, **Printables** and **Mockups**, each with a checkbox. Hidden parts stay hidden across reloads (localStorage), until their shape changes
 - **Colorful / Black** tabs for the printed parts. For another filament set `mono: { label: 'White', color: 0xf2f2f0 }`. Give every printable a clearly different colour
 - LEDs, if there are any: list them in `leds` with their real positions. They're **off by default** with a toggle, the room dims when they're on, and `translucent` parts light up. No LEDs, no toggle
 - the check result under the title, nothing else: no description text or tables of measurements

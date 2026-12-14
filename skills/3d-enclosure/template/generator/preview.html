@@ -186,10 +186,27 @@ $('gridOn').addEventListener('change', (e) => { grid.visible = e.target.checked 
 const CAP = { side: THREE.BackSide, clippingPlanes: [clip], polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -100 }
 const meshes = {}
 
+// hidden parts are remembered across reloads, each with a hash of its shape: a part that changed shows up again
+const hash = (s) => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+  }
+  return (h >>> 0).toString(36)
+}
+const HIDDEN_KEY = `hidden:${title}`
+const hidden = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '{}')
+const saveHidden = () => localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden))
+
 for (const p of PARTS) {
+  const shape = hash(p.stl)
+  const on = hidden[p.name] !== shape
+  if (on) {
+    delete hidden[p.name]
+  }
   const row = document.createElement('label')
   row.className = 'part'
-  row.innerHTML = '<input type="checkbox" checked><span class="sw"></span>'
+  row.innerHTML = `<input type="checkbox"${on ? ' checked' : ''}><span class="sw"></span>`
   row.append(p.label)
   $(p.kind === 'mockup' ? 'mockups' : 'printables').append(row)
 
@@ -198,14 +215,21 @@ for (const p of PARTS) {
   // the parts are closed solids that never overlap, so painting their back faces flat makes the cut look solid
   const cap = new THREE.MeshBasicMaterial(CAP)
   m.add(new THREE.Mesh(p.geo, cap))
-  Object.assign(m.userData, { swatch: row.querySelector('.sw'), color: p.color, keepColor: p.kind === 'mockup' || p.translucent, translucent: p.translucent, checked: true, cap, explode: new THREE.Vector3(...p.explode) })
+  Object.assign(m.userData, { swatch: row.querySelector('.sw'), color: p.color, keepColor: p.kind === 'mockup' || p.translucent, translucent: p.translucent, checked: on, cap, explode: new THREE.Vector3(...p.explode) })
   scene.add(m)
   meshes[p.name] = m
   row.querySelector('input').addEventListener('change', (e) => {
     m.userData.checked = e.target.checked
+    if (e.target.checked) {
+      delete hidden[p.name]
+    } else {
+      hidden[p.name] = shape
+    }
+    saveHidden()
     place()
   })
 }
+saveHidden()
 
 // LEDs are children of the part they sit on, so they move and hide with it. Each has its own colour, a light and a glow sprite
 const leds = []
