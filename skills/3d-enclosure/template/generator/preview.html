@@ -393,6 +393,7 @@ for (const [id, value] of [['cut', want.get('cut') === 'off' ? cutMax : want.get
     $(id).dispatchEvent(new Event('input'))
   }
 }
+place()
 if (want.has('leds')) {
   $('ledOn').click()
 }
